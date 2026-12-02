@@ -4113,9 +4113,19 @@ function renderLibrary() {
       if (t === 'duo' || mkLen === 2) return 1;
       return 2;
     };
+    const chRank = (ch) => {
+      const pi = LF.makers.indexOf(ch);
+      if (pi !== -1) return pi;
+      if (peopleOrder[ch] !== undefined) return 100 + peopleOrder[ch];
+      if (ch === 'main') return 500;
+      if (ch === 'all') return 501;
+      return 999;
+    };
     songs = [...songs].sort((a, b) => {
       const ta = tierOf(a), tb = tierOf(b);
       if (ta !== tb) return ta - tb;
+      const ca = chRank(a.channel), cb = chRank(b.channel);
+      if (ca !== cb) return ca - cb;
       const ma = sortMakers(a.makers || [], LF.makers);
       const mb = sortMakers(b.makers || [], LF.makers);
       const len = Math.max(ma.length, mb.length);
