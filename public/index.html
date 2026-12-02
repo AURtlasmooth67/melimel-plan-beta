@@ -3663,12 +3663,19 @@ function getPersonLabel(id) {
   return p ? `👤 ${p.name}` : id;
 }
 
-function sortMakers(makers) {
+function sortMakers(makers, priorityIds) {
   if (!Array.isArray(makers)) return [];
   const people = getPeople();
   const orderMap = {};
   people.forEach((p, idx) => { orderMap[p.id] = idx; });
+  const prio = Array.isArray(priorityIds) ? priorityIds : [];
   return [...makers].sort((a, b) => {
+    const pa = prio.indexOf(a);
+    const pb = prio.indexOf(b);
+    if (pa !== -1 || pb !== -1) {
+      if (pa !== -1 && pb !== -1) return pa - pb;
+      return pa !== -1 ? -1 : 1;
+    }
     const orderA = orderMap[a] !== undefined ? orderMap[a] : 999;
     const orderB = orderMap[b] !== undefined ? orderMap[b] : 999;
     return orderA - orderB;
@@ -3681,6 +3688,16 @@ function filterSongByChannel(s, chFilter) {
   if (chFilter === 'main') return s.channel === 'main';
   if (chFilter === 'all_channels') return s.channel === 'all';
   return s.channel === chFilter || s.channel === 'all' || (s.makers || []).includes(chFilter);
+}
+
+function filterSongByLibChannel(s) {
+  if (!s) return false;
+  if (Array.isArray(LF.makers) && LF.makers.length > 0) {
+    if (LF.makers.length === 1) return filterSongByChannel(s, LF.makers[0]);
+    const mk = s.makers || [];
+    return LF.makers.every(id => mk.includes(id) || s.channel === id);
+  }
+  return filterSongByChannel(s, LF.channel);
 }
 
 function refreshAllViews() {
@@ -4013,7 +4030,7 @@ function navigate(page) {
 /* ============================================================
    1. LIBRARY
    ============================================================ */
-let LF = { channel:'all', type:'all', status:'all', search:'', unplanned:false };
+let LF = { channel:'all', makers:[], type:'all', status:'all', search:'', unplanned:false };
 /* ชุด id เพลงที่ถูกลงปฏิทินแล้ว (วันไหนก็ได้) */
 function getPlannedIdSet() {
   const set = new Set();
@@ -4024,14 +4041,31 @@ function getPlannedIdSet() {
 function renderLibraryFilters() {
   const people = getPeople();
   const allSongs = Storage.get('songs') || [];
-  const songsForChannel = LF.channel === 'all' ? allSongs : allSongs.filter(s => filterSongByChannel(s, LF.channel));
+  const hasMakers = Array.isArray(LF.makers) && LF.makers.length > 0;
+  const songsForChannel = (LF.channel === 'all' && !hasMakers) ? allSongs : allSongs.filter(s => filterSongByLibChannel(s));
 
   const cGroup = document.getElementById('lib-filter-channel');
   if (cGroup) {
-    cGroup.innerHTML = `<button class="chip ${LF.channel==='all'?'active':''}" data-val="all">ทั้งหมด</button>` +
-      `<button class="chip ${LF.channel==='main'?'active':''}" data-val="main" style="${LF.channel==='main'?'color:#14b8a6;border-color:#14b8a6;':''}"><svg class="svg-ic" style="color:#14b8a6;stroke:#14b8a6;width:1.1em;height:1.1em;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> ช่องหลัก</button>` +
-      `<button class="chip ${LF.channel==='all_channels'?'active':''}" data-val="all_channels" style="${LF.channel==='all_channels'?'color:#8b5cf6;border-color:#8b5cf6;':''}"><svg class="svg-ic" style="color:#8b5cf6;stroke:#8b5cf6;width:1.1em;height:1.1em;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ลงทุกช่อง</button>` +
-      people.map(p => `<button class="chip ${LF.channel===p.id?'active':''}" data-val="${p.id}" style="${LF.channel===p.id?`color:${p.color};border-color:${p.color};`:''}">${esc(p.name)}</button>`).join('');
+    cGroup.innerHTML = `<button class="chip ${!hasMakers && LF.channel==='all'?'active':''}" data-val="all">ทั้งหมด</button>` +
+      `<button class="chip ${!hasMakers && LF.channel==='main'?'active':''}" data-val="main" style="${!hasMakers && LF.channel==='main'?'color:#14b8a6;border-color:#14b8a6;':''}"><svg class="svg-ic" style="color:#14b8a6;stroke:#14b8a6;width:1.1em;height:1.1em;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> ช่องหลัก</button>` +
+      `<button class="chip ${!hasMakers && LF.channel==='all_channels'?'active':''}" data-val="all_channels" style="${!hasMakers && LF.channel==='all_channels'?'color:#8b5cf6;border-color:#8b5cf6;':''}"><svg class="svg-ic" style="color:#8b5cf6;stroke:#8b5cf6;width:1.1em;height:1.1em;" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> ลงทุกช่อง</button>` +
+      people.map(p => {
+        const isSel = hasMakers && LF.makers.includes(p.id);
+        let pairBadge = '';
+        let dimStyle = '';
+        if (hasMakers && !isSel) {
+          const nextIds = [...LF.makers, p.id];
+          const targetType = nextIds.length === 2 ? 'duo' : 'group';
+          const cnt = allSongs.filter(s => {
+            const mk = s.makers || [];
+            return (s.type || 'solo') === targetType && nextIds.every(id => mk.includes(id) || s.channel === id);
+          }).length;
+          pairBadge = ` <span style="font-size:11px;font-weight:700;opacity:.8">(${cnt})</span>`;
+          if (cnt === 0) dimStyle = 'opacity:0.5;';
+        }
+        const activeStyle = isSel ? `color:${p.color};border-color:${p.color};` : dimStyle;
+        return `<button class="chip ${isSel?'active':''}" data-val="${p.id}" data-person="1" style="${activeStyle}">${esc(p.name)}${pairBadge}</button>`;
+      }).join('');
   }
 
   const tGroup = document.getElementById('lib-filter-type');
@@ -4052,7 +4086,7 @@ function renderLibraryFilters() {
   if (sGroup) {
     const kCols = getKanbanColumns();
     const pl = getPlannedIdSet();
-    const unplannedCount = (Storage.get('songs') || []).filter(s => filterSongByChannel(s, LF.channel) && !isDoneStatus(s.status) && !pl.has(s.id)).length;
+    const unplannedCount = (Storage.get('songs') || []).filter(s => filterSongByLibChannel(s) && !isDoneStatus(s.status) && !pl.has(s.id)).length;
     
     sGroup.innerHTML = `<button class="chip ${LF.status==='all'?'active':''}" data-val="all">ทุกสถานะ</button>` +
       kCols.map(c => `<button class="chip ${LF.status===c.id?'active':''}" data-val="${c.id}" style="${LF.status===c.id?`color:${c.color || 'var(--accent)'};border-color:${c.color || 'var(--accent)'};`:''}">${esc(c.name)}</button>`).join('') +
@@ -4063,11 +4097,36 @@ function renderLibraryFilters() {
 function renderLibrary() {
   renderLibraryFilters();
   let songs = Storage.get('songs') || [];
-  if (LF.channel !== 'all') songs = songs.filter(s => filterSongByChannel(s, LF.channel));
+  if (LF.channel !== 'all' || (Array.isArray(LF.makers) && LF.makers.length > 0)) songs = songs.filter(s => filterSongByLibChannel(s));
   if (LF.type    !== 'all') songs = songs.filter(s => (s.type || 'solo') === LF.type);
   if (LF.status  !== 'all') songs = songs.filter(s => s.status  === LF.status);
   if (LF.unplanned) { const _pl = getPlannedIdSet(); songs = songs.filter(s => !isDoneStatus(s.status) && !_pl.has(s.id)); }
   if (LF.search)            songs = songs.filter(s => (s.title && s.title.toLowerCase().includes(LF.search.toLowerCase())) || (s.note && s.note.toLowerCase().includes(LF.search.toLowerCase())));
+
+  if (Array.isArray(LF.makers) && LF.makers.length > 0) {
+    const peopleOrder = {};
+    getPeople().forEach((p, idx) => { peopleOrder[p.id] = idx; });
+    const tierOf = (s) => {
+      const t = s.type || 'solo';
+      const mkLen = (s.makers || []).length;
+      if (t === 'solo' && mkLen <= 1) return 0;
+      if (t === 'duo' || mkLen === 2) return 1;
+      return 2;
+    };
+    songs = [...songs].sort((a, b) => {
+      const ta = tierOf(a), tb = tierOf(b);
+      if (ta !== tb) return ta - tb;
+      const ma = sortMakers(a.makers || [], LF.makers);
+      const mb = sortMakers(b.makers || [], LF.makers);
+      const len = Math.max(ma.length, mb.length);
+      for (let i = 0; i < len; i++) {
+        const oa = ma[i] !== undefined ? (peopleOrder[ma[i]] ?? 999) : -1;
+        const ob = mb[i] !== undefined ? (peopleOrder[mb[i]] ?? 999) : -1;
+        if (oa !== ob) return oa - ob;
+      }
+      return 0;
+    });
+  }
 
   renderDupWarnings();
   const list  = document.getElementById('lib-list');
@@ -4081,7 +4140,7 @@ function renderLibrary() {
   list.innerHTML = songs.map(s => {
     const col = getPersonColor(s.channel);
     const hasScript = scripts.some(sc => sc.linkedSongId === s.id);
-    const sortedMakers = sortMakers(s.makers || []);
+    const sortedMakers = sortMakers(s.makers || [], LF.makers);
     return `
     <div class="song-card" style="--card-color:${col}" data-id="${s.id}" draggable="true"
          onclick="openSongModal('${s.id}')">
@@ -6089,8 +6148,31 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Library filters
   document.getElementById('lib-filter-channel').addEventListener('click',e=>{
     const chip=e.target.closest('.chip'); if(!chip) return;
-    document.querySelectorAll('#lib-filter-channel .chip').forEach(c=>c.classList.remove('active'));
-    chip.classList.add('active'); LF.channel=chip.dataset.val; renderLibrary();
+    const val = chip.dataset.val;
+    if (val === 'all' || val === 'main' || val === 'all_channels') {
+      LF.makers = [];
+      LF.channel = val;
+      LF.type = 'all';
+    } else {
+      if (!Array.isArray(LF.makers)) LF.makers = [];
+      const idx = LF.makers.indexOf(val);
+      if (idx >= 0) LF.makers.splice(idx, 1);
+      else LF.makers.push(val);
+      if (LF.makers.length === 0) {
+        LF.channel = 'all';
+        LF.type = 'all';
+      } else if (LF.makers.length === 1) {
+        LF.channel = LF.makers[0];
+        LF.type = 'all';
+      } else if (LF.makers.length === 2) {
+        LF.channel = 'multi';
+        LF.type = 'duo';
+      } else {
+        LF.channel = 'multi';
+        LF.type = 'group';
+      }
+    }
+    renderLibrary();
   });
   const typeFilterEl = document.getElementById('lib-filter-type');
   if (typeFilterEl) {
@@ -8385,9 +8467,20 @@ window.renderLibrary=function(){_rlib.apply(this,arguments);
   let box=document.getElementById('lib-summary');
   if(!box){box=document.createElement('div');box.id='lib-summary';const a=document.getElementById('dup-warnings');if(a&&a.parentNode)a.parentNode.insertBefore(box,a);}
   if(!box)return;
-  const S=songs().filter(s=>filterSongByChannel(s,LF.channel));
+  let S=songs().filter(s=>filterSongByLibChannel(s));
+  if (Array.isArray(LF.makers) && LF.makers.length >= 2 && LF.type !== 'all') {
+    S = S.filter(s => (s.type || 'solo') === LF.type);
+  }
   const cnt=k=>S.filter(s=>s.status===k).length;
-  const fname=LF.channel==='all'?'ทั้งหมด':LF.channel==='main'?'ช่องหลัก':LF.channel==='all_channels'?'ลงทุกช่อง':((getPerson(LF.channel)||{}).name||'');
+  let fname = '';
+  if (Array.isArray(LF.makers) && LF.makers.length >= 2) {
+    const typeLabel = LF.type === 'duo' ? ' (คู่)' : LF.type === 'group' ? ' (กลุ่ม)' : '';
+    fname = LF.makers.map(id => (getPerson(id)||{}).name || id).join(' × ') + typeLabel;
+  } else if (Array.isArray(LF.makers) && LF.makers.length === 1) {
+    fname = (getPerson(LF.makers[0])||{}).name || '';
+  } else {
+    fname = LF.channel==='all'?'ทั้งหมด':LF.channel==='main'?'ช่องหลัก':LF.channel==='all_channels'?'ลงทุกช่อง':((getPerson(LF.channel)||{}).name||'');
+  }
   const planned=S.filter(s=>plannedDates(s.id).length).length;
   const unplanCount=S.filter(s=>!isDoneStatus(s.status)&&!plannedDates(s.id).length).length;
   const chip=(t,n,c,k)=>`<div style="flex:1;min-width:76px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:8px;text-align:center"><div class="summary-num" data-k="${esc(k||t)}" style="font-size:18px;font-weight:800;color:${c||'var(--text)'}">${n!==undefined&&n!==null?n:0}</div><div style="font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${esc(t)}">${esc(t)}</div></div>`;
