@@ -4106,11 +4106,12 @@ function renderLibrary() {
   if (Array.isArray(LF.makers) && LF.makers.length > 0) {
     const peopleOrder = {};
     getPeople().forEach((p, idx) => { peopleOrder[p.id] = idx; });
+    const statusOrder = {};
+    getKanbanColumns().forEach((c, idx) => { statusOrder[c.id] = idx; });
     const tierOf = (s) => {
       const t = s.type || 'solo';
-      const mkLen = (s.makers || []).length;
-      if (t === 'solo' && mkLen <= 1) return 0;
-      if (t === 'duo' || mkLen === 2) return 1;
+      if (t === 'solo') return 0;
+      if (t === 'duo') return 1;
       return 2;
     };
     const chRank = (ch) => {
@@ -4134,7 +4135,10 @@ function renderLibrary() {
         const ob = mb[i] !== undefined ? (peopleOrder[mb[i]] ?? 999) : -1;
         if (oa !== ob) return oa - ob;
       }
-      return 0;
+      const sa = statusOrder[a.status] ?? 999;
+      const sb = statusOrder[b.status] ?? 999;
+      if (sa !== sb) return sa - sb;
+      return (a.title || '').localeCompare(b.title || '', 'th');
     });
   }
 
